@@ -44,10 +44,11 @@ var F2D = F2D === undefined ? {} : F2D;
             var temp = this.advect.dissipation;
             this.advect.dissipation = 1;
             this.advect.compute(renderer, this.velocity, this.velocity, this.velocity);
-            this.boundary.compute(renderer, this.velocity, -1, this.velocity);
+            // open boundary로 수정하기
+            this.boundary.compute(renderer, this.velocity, 0, this.velocity);
 
             this.advect.dissipation = temp;
-            this.advect.compute(renderer, this.velocity, this.density, this.density);
+            // this.advect.compute(renderer, this.velocity, this.density, this.density);
 
             this.addForces(renderer, mouse);
 
@@ -59,7 +60,7 @@ var F2D = F2D === undefined ? {} : F2D;
                     this.velocityVorticity,
                     this.velocity
                 );
-                this.boundary.compute(renderer, this.velocity, -1, this.velocity);
+                this.boundary.compute(renderer, this.velocity, 0, this.velocity);
             }
 
             if (this.applyViscosity && this.viscosity > 0) {
@@ -87,9 +88,9 @@ var F2D = F2D === undefined ? {} : F2D;
 
                     if (motion.left) {
                         force.set(
-                             motion.drag.x,
+                            motion.drag.x,
                             -motion.drag.y,
-                             0
+                            0
                         );
                         this.splat.compute(
                             renderer,
@@ -98,7 +99,7 @@ var F2D = F2D === undefined ? {} : F2D;
                             point,
                             this.velocity
                         );
-                        this.boundary.compute(renderer, this.velocity, -1, this.velocity);
+                        this.boundary.compute(renderer, this.velocity, 0, this.velocity);
                     }
 
                     if (motion.right) {
@@ -142,13 +143,86 @@ var F2D = F2D === undefined ? {} : F2D;
                 this.velocity,
                 this.velocity
             );
-            this.boundary.compute(renderer, this.velocity, -1, this.velocity);
+            this.boundary.compute(renderer, this.velocity, 0, this.velocity);
         },
 
         clearSlab: function(renderer, slab) {
             renderer.clearTarget(slab.write, true, false, false);
             slab.swap();
-        }
+        },
+
+        // -- applyForceField 함수 추가하기
+        applyForceField: function(renderer, forceField) {
+            // forceField 데이터가 없으면(null) 아무것도 하지 않음
+            if (!forceField) return;
+        
+            const w = this.grid.size.x;
+            const h = this.grid.size.y;
+            const force = new THREE.Vector3();
+            const point = new THREE.Vector2();
+        
+            // forceField는 이제 평탄화된 배열: [vx1, vy1, vx2, vy2, ...]
+            // 배열 길이의 절반만큼만 반복하면서, 한 번에 2개씩 데이터를 읽음
+            for (let i = 0; i < forceField.length / 2; i++) {
+                const gridX = i % w;
+                const gridY = Math.floor(i / w);
+
+                const yOffset = 30;
+                
+                // ▼▼▼ 여기가 핵심! 평탄화된 배열에서 vx, vy를 올바르게 가져옴 ▼▼▼
+                const forceX = forceField[i * 2];
+                const forceY = forceField[i * 2 + 1];
+                // ▲▲▲ 여기까지 ▲▲▲
+        
+                if (forceX === 0 && forceY === 0) continue;
+        
+                point.set(gridX, gridY + yOffset);
+                force.set(forceX, forceY, 0);
+        
+                this.splat.compute(
+                    renderer,
+                    this.velocity,
+                    force,
+                    point,
+                    this.velocity
+                );
+            }
+        },
+        // applyForceField: function(renderer, forceField) {
+        //     // forceField 데이터가 없으면 아무것도 하지 않음
+        //     if (!forceField || forceField.length === 0) {
+        //         return;
+        //     }
+        
+        //     const w = this.grid.size.x;
+        //     const force = new THREE.Vector3();
+        //     const point = new THREE.Vector2();
+        
+        //     // 모든 격자점을 순회하면서 힘을 하나씩 'Splat'으로 찍어줌
+        //     for (let i = 0; i < forceField.length / 2; i++) {
+        //         const gridX = i % w;
+        //         const gridY = Math.floor(i / w);
+                
+        //         const forceX = forceField[i * 2];
+        //         const forceY = forceField[i * 2 + 1];
+        
+        //         // 힘이 0인 지점은 계산할 필요가 없으므로 건너뛰기 (성능 최적화)
+        //         if (forceX === 0 && forceY === 0) {
+        //             continue;
+        //         }
+        
+        //         point.set(gridX, gridY);
+        //         force.set(forceX, forceY, 0);
+        
+        //         this.splat.compute(
+        //             renderer,
+        //             this.velocity,
+        //             force,
+        //             point,
+        //             this.velocity
+        //         );
+        //     }
+        // },
     };
 
     F2D.Solver.make = function(grid, time, windowSize, shaders) {

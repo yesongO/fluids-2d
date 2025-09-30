@@ -1,3 +1,8 @@
+// -- main.js
+// 새롭게 만든 벡터 필드 템플릿 코드를 사용하도록 수정
+// 벡터 필드 템플릿 코드 가져오기       
+// import { TEMPLATE_1, TEMPLATE_2 } from './vectorFieldTemplates.js';
+
 (function() {
     "use strict";
 
@@ -19,9 +24,10 @@
     document.body.appendChild(stats.domElement);
 
     var grid = {
-        size: new THREE.Vector2(512, 256),
+        // size: new THREE.Vector2(512, 256),
+        size: new THREE.Vector2(256, 128),
         scale: 1,
-        applyBoundaries: true
+        applyBoundaries: false,
     };
     var time = {
         step: 1,
@@ -32,6 +38,24 @@
     };
     var solver, gui;
     var mouse = new F2D.Mouse(grid);
+
+    // 템플릿 확인 코드
+    let vectorTemplates = [];
+    fetch('/fluids-2d/js/f2d/vector_templates.json')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('네트워크 응답이 올바르지 않습니다.');
+            }
+            return response.json();
+        })
+        .then(data => {
+            vectorTemplates = data;
+            console.log('벡터 템플릿 로딩 성공!', vectorTemplates.length, '개');
+            // init(shaders);
+        })
+        .catch(error => {
+            console.error('벡터 템플릿 로딩 실패!', error);
+        });
 
     function init(shaders) {
         solver = F2D.Solver.make(grid, time, windowSize, shaders);
@@ -90,10 +114,55 @@
         requestAnimationFrame(update);
     }
 
+    // 테스트용 키보드 이벤트 추가
+    let currentTemplate = null;
+    // ==================================================
+    window.addEventListener('keydown', (event) => {
+        // 키보드에서 누른 키를 숫자로 변환
+        const key = parseInt(event.key);
+        
+        // 1~5번 키를 눌렀고, vectorTemplates가 그만큼의 데이터를 가지고 있다면
+        if (key >= 1 && key <= vectorTemplates.length) {
+            console.log(`JSON 템플릿 ${key}번 활성화!`);
+            // 키보드 숫자 '1'을 배열 인덱스 '0'에 매핑
+            currentTemplate = vectorTemplates[key - 1]; 
+        } else if (event.key === '0') {
+            // 0번 키를 누르면 힘을 비활성화
+            console.log("외력 없음");
+            currentTemplate = null;
+        }
+    });
+
+    // window.addEventListener("keydown", function(event) {
+    //     switch (event.key) {
+    //         case "1":
+    //         currentTemplate = TEMPLATE_1;
+    //         break;
+    //     case "2":
+    //         currentTemplate = TEMPLATE_2;
+    //         break;
+    //     case "0":
+    //         currentTemplate = null;
+    //         break;
+    //     }
+    // });
+
+    // 키에서 손을 떼면 템플릿을 비움!
+    window.addEventListener('keyup', (event) => {
+        // 1번이나 2번 키에서 손을 뗐을 때만 null로 바꿈
+        if (event.key === '1' || event.key === '2') {
+            currentTemplate = null;
+        }
+    });
+
     function update() {
         stats.begin();
 
         solver.step(renderer, mouse);
+
+        // applyForceField 함수를 통해 벡터 템플릿 적용
+        solver.applyForceField(renderer, currentTemplate);
+
         render();
 
         stats.end();
